@@ -249,3 +249,4 @@ For support and questions:
 ---
 
 **Built with ❤️ using Next.js, TypeScript, and AI-powered algorithms** # wyzant_alt
+# wyzant_alt
