@@ -1,0 +1,101 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { useParams } from 'next/navigation'
+import VideoMeeting from '@/components/VideoMeeting'
+import MeetingSidebar from '@/components/MeetingSidebar'
+import MeetingControls from '@/components/MeetingControls'
+import SharedDashboard from '@/components/SharedDashboard'
+import { useSession } from 'next-auth/react'
+
+export default function MeetingRoom() {
+  const { roomId } = useParams()
+  const { data: session } = useSession()
+  const [isHost, setIsHost] = useState(false)
+  const [participants, setParticipants] = useState([])
+  const [isScreenSharing, setIsScreenSharing] = useState(false)
+  const [isRecording, setIsRecording] = useState(false)
+  const [chatMessages, setChatMessages] = useState([])
+  const [whiteboardData, setWhiteboardData] = useState(null)
+
+  useEffect(() => {
+    // Check if user is the host (tutor) or participant (student)
+    if (session?.user) {
+      // This would typically come from the meeting details
+      setIsHost(session.user.role === 'tutor')
+    }
+  }, [session])
+
+  const handleScreenShare = () => {
+    setIsScreenSharing(!isScreenSharing)
+  }
+
+  const handleRecording = () => {
+    setIsRecording(!isRecording)
+  }
+
+  const handleChatMessage = (message: string) => {
+    setChatMessages(prev => [...prev, {
+      id: Date.now(),
+      sender: session?.user?.name || 'Unknown',
+      message,
+      timestamp: new Date()
+    }])
+  }
+
+  return (
+    <div className="h-screen bg-gray-900 flex">
+      {/* Main Video Area */}
+      <div className="flex-1 flex flex-col">
+        {/* Header */}
+        <div className="bg-gray-800 text-white p-4 border-b border-gray-700">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-xl font-semibold">Meeting Room: {roomId}</h1>
+              <p className="text-gray-400 text-sm">
+                {isHost ? 'Hosting as Tutor' : 'Joined as Student'}
+              </p>
+            </div>
+            <div className="flex items-center space-x-4">
+              <span className="text-sm text-gray-400">
+                {participants.length} participants
+              </span>
+              <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Video Grid */}
+        <div className="flex-1 p-4">
+          <VideoMeeting
+            roomId={roomId as string}
+            isHost={isHost}
+            onParticipantsChange={setParticipants}
+            isScreenSharing={isScreenSharing}
+          />
+        </div>
+
+        {/* Meeting Controls */}
+        <div className="bg-gray-800 p-4">
+          <MeetingControls
+            isHost={isHost}
+            isScreenSharing={isScreenSharing}
+            isRecording={isRecording}
+            onScreenShare={handleScreenShare}
+            onRecording={handleRecording}
+          />
+        </div>
+      </div>
+
+      {/* Sidebar */}
+      <MeetingSidebar
+        participants={participants}
+        chatMessages={chatMessages}
+        onSendMessage={handleChatMessage}
+        whiteboardData={whiteboardData}
+        onWhiteboardUpdate={setWhiteboardData}
+        isHost={isHost}
+      />
+    </div>
+  )
+} 

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Network Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>Network Connectivity Test</h1>
+    
+    <div id="status" class="status">Testing connection...</div>
+    
+    <h2>Test Links:</h2>
+    <ul>
+        <li><a href="http://localhost:8080/test-realtime" target="_blank">Local Test Page</a></li>
+        <li><a href="http://192.168.86.38:8080/test-realtime" target="_blank">Network Test Page</a></li>
+        <li><a href="http://localhost:8080/meeting/test-room-12345" target="_blank">Local Meeting Room</a></li>
+        <li><a href="http://192.168.86.38:8080/meeting/test-room-12345" target="_blank">Network Meeting Room</a></li>
+    </ul>
+    
+    <h2>Connection Info:</h2>
+    <p><strong>Current URL:</strong> <span id="currentUrl"></span></p>
+    <p><strong>Timestamp:</strong> <span id="timestamp"></span></p>
+    
+    <script>
+        document.getElementById('currentUrl').textContent = window.location.href;
+        document.getElementById('timestamp').textContent = new Date().toLocaleString();
+        
+        // Test WebSocket connection
+        const ws = new WebSocket('ws://192.168.86.38:8081/ws?roomId=test-room-12345&userId=test-user');
+        
+        ws.onopen = function() {
+            document.getElementById('status').textContent = '✅ WebSocket connected successfully!';
+            document.getElementById('status').className = 'status success';
+        };
+        
+        ws.onerror = function(error) {
+            document.getElementById('status').textContent = '❌ WebSocket connection failed: ' + error;
+            document.getElementById('status').className = 'status error';
+        };
+        
+        ws.onclose = function() {
+            document.getElementById('status').textContent = '🔌 WebSocket connection closed';
+            document.getElementById('status').className = 'status error';
+        };
+    </script>
+</body>
+</html> 

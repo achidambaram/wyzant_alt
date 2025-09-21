@@ -1,0 +1,219 @@
+'use client'
+
+import { useState } from 'react'
+import { 
+  UsersIcon, 
+  ChatBubbleLeftRightIcon,
+  RectangleGroupIcon,
+  PaperAirplaneIcon
+} from '@heroicons/react/24/outline'
+
+interface Participant {
+  id: string
+  name: string
+  isVideoEnabled: boolean
+  isAudioEnabled: boolean
+  isScreenSharing: boolean
+}
+
+interface ChatMessage {
+  id: number
+  sender: string
+  message: string
+  timestamp: Date
+}
+
+interface MeetingSidebarProps {
+  participants: Participant[]
+  chatMessages: ChatMessage[]
+  onSendMessage: (message: string) => void
+  whiteboardData: any
+  onWhiteboardUpdate: (data: any) => void
+  isHost: boolean
+}
+
+type SidebarTab = 'participants' | 'chat' | 'whiteboard'
+
+export default function MeetingSidebar({
+  participants,
+  chatMessages,
+  onSendMessage,
+  whiteboardData,
+  onWhiteboardUpdate,
+  isHost
+}: MeetingSidebarProps) {
+  const [activeTab, setActiveTab] = useState<SidebarTab>('participants')
+  const [chatInput, setChatInput] = useState('')
+
+  const handleSendMessage = () => {
+    if (chatInput.trim()) {
+      onSendMessage(chatInput.trim())
+      setChatInput('')
+    }
+  }
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSendMessage()
+    }
+  }
+
+  const renderParticipants = () => (
+    <div className="p-4">
+      <h3 className="text-lg font-semibold text-white mb-4">Participants ({participants.length})</h3>
+      <div className="space-y-3">
+        {participants.map((participant) => (
+          <div key={participant.id} className="flex items-center space-x-3 p-3 bg-gray-700 rounded-lg">
+            <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-semibold">
+              {participant.name.charAt(0).toUpperCase()}
+            </div>
+            <div className="flex-1">
+              <p className="text-white font-medium">{participant.name}</p>
+              <div className="flex items-center space-x-2 text-sm text-gray-400">
+                {participant.isVideoEnabled && (
+                  <span className="flex items-center space-x-1">
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span>Video</span>
+                  </span>
+                )}
+                {participant.isAudioEnabled && (
+                  <span className="flex items-center space-x-1">
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span>Audio</span>
+                  </span>
+                )}
+                {participant.isScreenSharing && (
+                  <span className="flex items-center space-x-1 text-blue-400">
+                    <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                    <span>Sharing</span>
+                  </span>
+                )}
+              </div>
+            </div>
+            {participant.id === 'local' && (
+              <span className="text-xs bg-blue-600 text-white px-2 py-1 rounded">You</span>
+            )}
+            {isHost && participant.id !== 'local' && (
+              <button className="text-red-400 hover:text-red-300 text-sm">
+                Remove
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
+  const renderChat = () => (
+    <div className="flex flex-col h-full">
+      <div className="p-4 border-b border-gray-700">
+        <h3 className="text-lg font-semibold text-white">Chat</h3>
+      </div>
+      
+      {/* Chat Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {chatMessages.map((message) => (
+          <div key={message.id} className="bg-gray-700 rounded-lg p-3">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-blue-400 font-medium text-sm">{message.sender}</span>
+              <span className="text-gray-400 text-xs">
+                {message.timestamp.toLocaleTimeString()}
+              </span>
+            </div>
+            <p className="text-white text-sm">{message.message}</p>
+          </div>
+        ))}
+        {chatMessages.length === 0 && (
+          <div className="text-center text-gray-400 py-8">
+            <ChatBubbleLeftRightIcon className="h-12 w-12 mx-auto mb-2 opacity-50" />
+            <p>No messages yet</p>
+            <p className="text-sm">Start the conversation!</p>
+          </div>
+        )}
+      </div>
+
+      {/* Chat Input */}
+      <div className="p-4 border-t border-gray-700">
+        <div className="flex space-x-2">
+          <input
+            type="text"
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            onKeyPress={handleKeyPress}
+            placeholder="Type a message..."
+            className="flex-1 bg-gray-700 text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <button
+            onClick={handleSendMessage}
+            disabled={!chatInput.trim()}
+            className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white p-2 rounded-lg transition-colors"
+          >
+            <PaperAirplaneIcon className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderWhiteboard = () => (
+    <div className="p-4">
+      <h3 className="text-lg font-semibold text-white mb-4">Whiteboard</h3>
+      <div className="bg-white rounded-lg h-64 flex items-center justify-center">
+        <div className="text-center text-gray-500">
+          <RectangleGroupIcon className="h-16 w-16 mx-auto mb-2 opacity-50" />
+          <p>Whiteboard coming soon!</p>
+          <p className="text-sm">Collaborative drawing and annotation tools</p>
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="w-80 bg-gray-800 border-l border-gray-700 flex flex-col">
+      {/* Tab Navigation */}
+      <div className="flex border-b border-gray-700">
+        <button
+          onClick={() => setActiveTab('participants')}
+          className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
+            activeTab === 'participants'
+              ? 'text-blue-400 border-b-2 border-blue-400'
+              : 'text-gray-400 hover:text-gray-300'
+          }`}
+        >
+          <UsersIcon className="h-5 w-5 inline mr-2" />
+          Participants
+        </button>
+        <button
+          onClick={() => setActiveTab('chat')}
+          className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
+            activeTab === 'chat'
+              ? 'text-blue-400 border-b-2 border-blue-400'
+              : 'text-gray-400 hover:text-gray-300'
+          }`}
+        >
+          <ChatBubbleLeftRightIcon className="h-5 w-5 inline mr-2" />
+          Chat
+        </button>
+        <button
+          onClick={() => setActiveTab('whiteboard')}
+          className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
+            activeTab === 'whiteboard'
+              ? 'text-blue-400 border-b-2 border-blue-400'
+              : 'text-gray-400 hover:text-gray-300'
+          }`}
+        >
+          <RectangleGroupIcon className="h-5 w-5 inline mr-2" />
+          Whiteboard
+        </button>
+      </div>
+
+      {/* Tab Content */}
+      <div className="flex-1 overflow-hidden">
+        {activeTab === 'participants' && renderParticipants()}
+        {activeTab === 'chat' && renderChat()}
+        {activeTab === 'whiteboard' && renderWhiteboard()}
+      </div>
+    </div>
+  )
+} 

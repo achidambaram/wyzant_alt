@@ -1,0 +1,71 @@
+import { NextAuthOptions } from 'next-auth'
+import { PrismaAdapter } from '@auth/prisma-adapter'
+import CredentialsProvider from 'next-auth/providers/credentials'
+import prisma from './prisma'
+
+export const authOptions: NextAuthOptions = {
+  adapter: PrismaAdapter(prisma),
+  providers: [
+    CredentialsProvider({
+      name: 'credentials',
+      credentials: {
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' }
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) {
+          return null
+        }
+
+        const user = await prisma.user.findUnique({
+          where: {
+            email: credentials.email
+          }
+        })
+
+        // For now, since we don't have password field in User model,
+        // we'll skip password validation and just check if user exists
+        if (!user) {
+          return null
+        }
+
+        // TODO: Implement proper password authentication when User model is updated
+        // For now, return user without password validation
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          // Note: role is not available in the current User model
+        }
+      }
+    })
+  ],
+  session: {
+    strategy: 'jwt'
+  },
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        // Note: role is not available in the current User model
+        token.id = user.id
+      }
+      return token
+    },
+    async session({ session, token }) {
+      if (token && session.user) {
+        // Note: role is not available in the current User model
+        (session.user as any).id = token.id
+      }
+      return session
+    },
+    async signIn({ user, account, profile }) {
+      // TODO: Implement user creation logic when needed
+      return true
+    }
+  },
+  pages: {
+    signIn: '/auth/signin',
+    error: '/auth/error',
+  },
+  secret: process.env.NEXTAUTH_SECRET,
+} 
