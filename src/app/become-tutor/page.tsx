@@ -228,13 +228,30 @@ export default function BecomeTutorPage() {
   const prevStep = () => setStep(prev => Math.max(prev - 1, 1))
 
   const isStepValid = () => {
-    return validateStep(step)
+    // Don't call validateStep here to avoid infinite re-renders
+    // Just check if there are any errors for the current step
+    const stepErrors = Object.keys(errors).filter(key => {
+      switch (step) {
+        case 1:
+          return ['firstName', 'lastName', 'email'].includes(key) && errors[key]
+        case 2:
+          return ['subjects', 'education', 'institution'].includes(key) && errors[key]
+        case 3:
+          return ['experience', 'bio', 'hourlyRate'].includes(key) && errors[key]
+        case 4:
+          return ['availability', 'timezone'].includes(key) && errors[key]
+        default:
+          return false
+      }
+    })
+    return stepErrors.length === 0
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    if (!isStepValid()) return
+    // Validate the current step before submitting
+    if (!validateStep(step)) return
 
     setIsSubmitting(true)
     setSubmitError('')

@@ -98,11 +98,11 @@ console.log('Total:', total);`);
 
   // Initialize WebSocket connection
   useEffect(() => {
-    if (roomId && session?.user?.name) {
-      const userId = session.user.name;
+    if (roomId) {
+      const userId = session?.user?.name || 'Test User';
       
-      // Check if this is a test room (starts with 'test-room-')
-      const isTestRoom = roomId.toString().startsWith('test-room-');
+      // Check if this is a test room (starts with 'test-room-' or 'session-')
+      const isTestRoom = roomId.toString().startsWith('test-room-') || roomId.toString().startsWith('session-');
       
       if (isTestRoom) {
         // For test rooms, skip database validation and set up directly
@@ -126,7 +126,7 @@ console.log('Total:', total);`);
             timestamp: new Date()
           }
         ]);
-      } else {
+      } else if (session?.user?.name) {
         // For real meetings, validate meeting access
         validateMeetingAccess();
       }
@@ -392,7 +392,7 @@ console.log('Total:', total);`);
 
     // Render content based on editor mode
   const renderEditorContent = () => {
-    const userId = session?.user?.name || 'Anonymous';
+    const userId = session?.user?.name || 'Test User';
     
     switch (editorMode) {
       case 'whiteboard':
@@ -409,10 +409,41 @@ console.log('Total:', total);`);
     }
   };
 
-  if (!session) {
+  // Check if this is a test room (starts with 'test-room-' or 'session-')
+  const isTestRoom = roomId?.toString().startsWith('test-room-') || roomId?.toString().startsWith('session-')
+  
+  if (!session && !isTestRoom) {
     return (
-      <div className="h-screen flex items-center justify-center">
-        <p>Please sign in to access the meeting room.</p>
+      <div className="h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center max-w-md mx-auto p-8">
+          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Authentication Required</h2>
+          <p className="text-gray-600 mb-6">Please sign in to access the meeting room and start your tutoring session.</p>
+          <div className="space-y-3">
+            <button
+              onClick={() => router.push('/auth/signin')}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors"
+            >
+              Sign In
+            </button>
+            <button
+              onClick={() => router.push('/auth/signup')}
+              className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg transition-colors"
+            >
+              Create Account
+            </button>
+            <button
+              onClick={() => router.push('/')}
+              className="w-full text-gray-500 hover:text-gray-700 font-medium py-2 px-4 transition-colors"
+            >
+              Back to Home
+            </button>
+          </div>
+        </div>
       </div>
     );
   }

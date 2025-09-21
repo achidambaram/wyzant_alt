@@ -36,6 +36,12 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="flex items-center space-x-4">
+              <Link href="/test-camera" className="btn-secondary">
+                Test Camera
+              </Link>
+              <Link href="/meeting/test-room-demo" className="btn-secondary">
+                Test Meeting
+              </Link>
               <Link href="/auth/signin" className="btn-secondary">
                 Sign In
               </Link>

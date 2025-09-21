@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { 
   MagnifyingGlassIcon, 
   FunnelIcon,
@@ -39,6 +40,7 @@ const locations = [
 ]
 
 export default function SearchPage() {
+  const router = useRouter()
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedSubject, setSelectedSubject] = useState('')
   const [selectedLocation, setSelectedLocation] = useState('')
@@ -91,6 +93,25 @@ export default function SearchPage() {
     
     return matchesSearch && matchesSubject && matchesLocation && matchesPrice
   })
+
+  const handleBookSession = (tutor: Tutor) => {
+    // Generate a unique room ID for the session
+    const roomId = `session-${tutor.id}-${Date.now()}`
+    
+    // For now, redirect to the meeting room
+    // In a real app, you'd want to create a booking first
+    router.push(`/meeting/${roomId}`)
+  }
+
+  const handleViewProfile = (tutor: Tutor) => {
+    // For now, show an alert. In a real app, you'd navigate to a profile page
+    alert(`Viewing profile for ${tutor.name}`)
+  }
+
+  const handleMessage = (tutor: Tutor) => {
+    // For now, show an alert. In a real app, you'd open a messaging interface
+    alert(`Messaging ${tutor.name}`)
+  }
 
   if (loading) {
     return (
@@ -303,13 +324,22 @@ export default function SearchPage() {
                       <p className="text-gray-700 mb-4">{tutor.bio}</p>
                       
                       <div className="flex space-x-3">
-                        <button className="btn-primary">
+                        <button 
+                          onClick={() => handleBookSession(tutor)}
+                          className="btn-primary"
+                        >
                           Book Session
                         </button>
-                        <button className="btn-secondary">
+                        <button 
+                          onClick={() => handleViewProfile(tutor)}
+                          className="btn-secondary"
+                        >
                           View Profile
                         </button>
-                        <button className="btn-secondary">
+                        <button 
+                          onClick={() => handleMessage(tutor)}
+                          className="btn-secondary"
+                        >
                           Message
                         </button>
                       </div>

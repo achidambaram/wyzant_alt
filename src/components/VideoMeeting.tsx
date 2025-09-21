@@ -6,7 +6,8 @@ import {
   VideoCameraSlashIcon,
   MicrophoneIcon,
   SpeakerWaveIcon,
-  SpeakerXMarkIcon
+  SpeakerXMarkIcon,
+  PlayIcon
 } from '@heroicons/react/24/outline'
 import { webrtcService, WebRTCPeer } from '@/lib/webrtc'
 import { websocketService } from '@/lib/websocket'
@@ -44,15 +45,56 @@ export default function VideoMeeting({
   const [error, setError] = useState<string | null>(null)
   const [isConnecting, setIsConnecting] = useState(false)
   const [remoteParticipants, setRemoteParticipants] = useState<Participant[]>([])
+  const [meetingStarted, setMeetingStarted] = useState(false)
+  const [waitingForHost, setWaitingForHost] = useState(false)
   
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRef = useRef<HTMLVideoElement>(null)
   const localStreamRef = useRef<MediaStream | null>(null)
 
+  // Only initialize media when meeting is started
   useEffect(() => {
-    initializeMedia()
+    if (meetingStarted) {
+      initializeMedia()
+    }
     return () => {
+      if (meetingStarted) {
+        cleanupMedia()
+      }
+    }
+  }, [meetingStarted])
+
+  // For test rooms, auto-start the meeting
+  useEffect(() => {
+    if (roomId && (roomId.startsWith('test-room-') || roomId.startsWith('session-'))) {
+      console.log('Test room detected, auto-starting meeting')
+      setMeetingStarted(true)
+      setWaitingForHost(false)
+    }
+  }, [roomId])
+
+  // Listen for meeting start events from host
+  useEffect(() => {
+    const handleMeetingStarted = (data: any) => {
+      console.log('Meeting started by host:', data)
+      setMeetingStarted(true)
+      setWaitingForHost(false)
+    }
+
+    const handleMeetingEnded = (data: any) => {
+      console.log('Meeting ended by host:', data)
+      setMeetingStarted(false)
+      setWaitingForHost(false)
       cleanupMedia()
+    }
+
+    // Subscribe to meeting events
+    websocketService.on('meeting-started', handleMeetingStarted)
+    websocketService.on('meeting-ended', handleMeetingEnded)
+
+    return () => {
+      websocketService.off('meeting-started', handleMeetingStarted)
+      websocketService.off('meeting-ended', handleMeetingEnded)
     }
   }, [])
 
@@ -160,19 +202,62 @@ export default function VideoMeeting({
     webrtcService.cleanup()
   }
 
+  const startMeeting = async () => {
+    if (isHost) {
+      setMeetingStarted(true)
+      // Notify other participants that meeting has started
+      websocketService.send({
+        type: 'meeting-started',
+        roomId,
+        userId: 'host',
+        data: { timestamp: Date.now() },
+        timestamp: Date.now()
+      })
+    }
+  }
+
+  const endMeeting = () => {
+    if (isHost) {
+      setMeetingStarted(false)
+      cleanupMedia()
+      // Notify other participants that meeting has ended
+      websocketService.send({
+        type: 'meeting-ended',
+        roomId,
+        userId: 'host',
+        data: { timestamp: Date.now() },
+        timestamp: Date.now()
+      })
+    }
+  }
+
   const initializeMedia = async () => {
     try {
       setIsConnecting(true)
       setError(null)
       
+      console.log('Initializing media...')
+      
+      // Check if getUserMedia is supported
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera and microphone access is not supported in this browser. Please use a modern browser like Chrome, Firefox, or Edge.')
+      }
+      
       // Initialize WebRTC service and get local stream
       const stream = await webrtcService.initializeLocalStream()
+      
+      console.log('Media stream obtained:', stream)
+      console.log('Video tracks:', stream.getVideoTracks())
+      console.log('Audio tracks:', stream.getAudioTracks())
       
       setLocalStream(stream)
       localStreamRef.current = stream
       
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream
+        console.log('Local video element connected to stream')
+      } else {
+        console.warn('Local video ref is not available')
       }
 
       // Add local participant
@@ -211,9 +296,38 @@ export default function VideoMeeting({
         setRemoteParticipants(prev => prev.filter(p => p.id !== peerId))
       })
 
+      webrtcService.onPeerStateChange((peerId, state) => {
+        console.log('Peer state changed:', peerId, state)
+        setRemoteParticipants(prev => 
+          prev.map(p => 
+            p.id === peerId 
+              ? { ...p, ...state }
+              : p
+          )
+        )
+      })
+
+      console.log('Media initialization completed successfully')
     } catch (err) {
-      setError('Failed to access camera/microphone. Please check permissions.')
-      console.error('Media access error:', err)
+      console.error('Failed to initialize media:', err)
+      
+      let errorMessage = 'Failed to access camera and microphone'
+      
+      if (err instanceof Error) {
+        if (err.name === 'NotAllowedError') {
+          errorMessage = 'Camera and microphone access was denied. Please allow access and try again.'
+        } else if (err.name === 'NotFoundError') {
+          errorMessage = 'No camera or microphone found. Please check your devices.'
+        } else if (err.name === 'NotSupportedError') {
+          errorMessage = 'Camera and microphone access is not supported in this browser.'
+        } else if (err.name === 'NotReadableError') {
+          errorMessage = 'Camera or microphone is already in use by another application.'
+        } else {
+          errorMessage = err.message
+        }
+      }
+      
+      setError(errorMessage)
     } finally {
       setIsConnecting(false)
     }
@@ -285,6 +399,39 @@ export default function VideoMeeting({
       remoteVideoRef.current.muted = !isAudioOutputEnabled
     }
   }, [isAudioOutputEnabled])
+
+  // Show start meeting button for hosts
+  if (isHost && !meetingStarted) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center text-white">
+          <div className="text-blue-500 text-6xl mb-4">🎥</div>
+          <h3 className="text-xl font-semibold mb-2">Start Your Meeting</h3>
+          <p className="text-gray-300 mb-6">Click the button below to begin the video call</p>
+          <button 
+            onClick={startMeeting}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg flex items-center space-x-2 mx-auto transition-colors"
+          >
+            <PlayIcon className="h-5 w-5" />
+            <span>Start Meeting</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // Show waiting message for non-hosts
+  if (!isHost && !meetingStarted) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center text-white">
+          <div className="text-gray-400 text-6xl mb-4">⏳</div>
+          <h3 className="text-xl font-semibold mb-2">Waiting for Host</h3>
+          <p className="text-gray-300">The meeting will begin when the host starts the call</p>
+        </div>
+      </div>
+    )
+  }
 
   if (error) {
     return (
@@ -420,7 +567,21 @@ export default function VideoMeeting({
             muted
             playsInline
             className="w-full h-full object-cover"
+            onLoadedMetadata={() => console.log('Local video metadata loaded')}
+            onCanPlay={() => console.log('Local video can play')}
+            onError={(e) => console.error('Local video error:', e)}
           />
+          
+          {/* Debug info */}
+          {process.env.NODE_ENV === 'development' && (
+            <div className="absolute top-2 left-2 bg-black bg-opacity-75 text-white text-xs p-2 rounded">
+              <div>Stream: {localStream ? 'Connected' : 'Not connected'}</div>
+              <div>Video tracks: {localStream?.getVideoTracks().length || 0}</div>
+              <div>Audio tracks: {localStream?.getAudioTracks().length || 0}</div>
+              <div>Video enabled: {isVideoEnabled ? 'Yes' : 'No'}</div>
+              <div>Audio enabled: {isAudioEnabled ? 'Yes' : 'No'}</div>
+            </div>
+          )}
           <div className="absolute bottom-1 left-1 bg-black bg-opacity-50 text-white px-1 py-0.5 rounded text-xs">
             {participants.find(p => p.id === 'local')?.name || 'You'}
           </div>

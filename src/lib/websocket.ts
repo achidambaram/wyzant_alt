@@ -1,5 +1,5 @@
 export interface SyncMessage {
-  type: 'whiteboard' | 'text-editor' | 'code-editor' | 'cursor' | 'chat' | 'webrtc-signal' | 'video-state' | 'audio-state' | 'join' | 'leave' | 'heartbeat';
+  type: 'whiteboard' | 'text-editor' | 'code-editor' | 'cursor' | 'chat' | 'webrtc-signal' | 'video-state' | 'audio-state' | 'join' | 'leave' | 'heartbeat' | 'meeting-started' | 'meeting-ended';
   roomId: string;
   userId: string;
   data: any;
@@ -285,6 +285,12 @@ export class WebSocketService {
         break;
       case 'leave':
         this.emit('participant-left', message.data);
+        break;
+      case 'meeting-started':
+        this.emit('meeting-started', message.data);
+        break;
+      case 'meeting-ended':
+        this.emit('meeting-ended', message.data);
         break;
       default:
         console.log('Unknown message type:', message.type);
